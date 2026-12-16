@@ -1,0 +1,4 @@
+*.bin binary
+*.png binary
+*.npz binary
+*.webm binary

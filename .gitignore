@@ -1,0 +1,17 @@
+.godot/
+.ai-game-dev/
+.mono/
+build/
+*.tmp
+# local tools, not part of the game
+.claude/
+.mcp.json
+addons/godot_mcp/
+# downloaded map data: fetch_osm.py and fetch_terrain.py fetch it again
+_dev/cache/
+__pycache__/
+# half-written build output, and exports
+*.part
+data/squares.part/
+data/squares.old/
+export/
