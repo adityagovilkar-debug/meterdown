@@ -171,9 +171,34 @@ static func _button(action: String, button: JoyButton) -> void:
 
 # --- fonts -----------------------------------------------------------------------------------
 
+## In a browser there are no system fonts: the game brings its own (fonts/, both under the SIL Open Font
+## Licence). `--webfonts` uses them on the desktop too, to see how the web version looks.
+static var web_fonts := OS.has_feature("web") or "--webfonts" in OS.get_cmdline_user_args()
+## Symbols those fonts lack, with plain stand-ins there.
+static var TO := " » " if web_fonts else " → "
+static var STAR := "*" if web_fonts else "★"
+static var UPHILL := "↑" if web_fonts else "↗"
+static var DOWNHILL := "↓" if web_fonts else "↘"
+static var BEAR := "›" if web_fonts else "↗"
+static var DOT := "•" if web_fonts else "●"
+
+
+static func _bundled(file: String, embolden: float, fallback: Font = null) -> Font:
+	var v := FontVariation.new()
+	v.base_font = load("res://fonts/" + file)
+	v.variation_embolden = embolden
+	if fallback != null:
+		v.fallbacks = [fallback]
+	return v
+
+
 ## Windows fonts, with a Devanagari face behind each so Marathi always shows.
 static func font(bold := true) -> Font:
 	if _fonts.has(bold):
+		return _fonts[bold]
+	if web_fonts:
+		var d := _bundled("tiro-devanagari-sanskrit-devanagari-400-normal.woff2", 0.6 if bold else 0.0)
+		_fonts[bold] = _bundled("inter-latin-700-normal.woff2" if bold else "inter-latin-400-normal.woff2", 0.0, d)
 		return _fonts[bold]
 	var deva := SystemFont.new()
 	deva.font_names = PackedStringArray(["Nirmala UI", "Mangal", "Noto Sans Devanagari"])
@@ -190,6 +215,10 @@ static func font(bold := true) -> Font:
 static func serif(bold := true) -> Font:
 	var key := "serif" if bold else "serif_light"
 	if _fonts.has(key):
+		return _fonts[key]
+	if web_fonts:
+		var d := _bundled("tiro-devanagari-sanskrit-devanagari-400-normal.woff2", 0.7 if bold else 0.0)
+		_fonts[key] = _bundled("tiro-devanagari-sanskrit-latin-400-normal.woff2", 0.8 if bold else 0.0, d)
 		return _fonts[key]
 	var deva := SystemFont.new()
 	deva.font_names = PackedStringArray(["Nirmala UI", "Mangal", "Noto Serif Devanagari"])

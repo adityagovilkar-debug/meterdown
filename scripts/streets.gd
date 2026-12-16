@@ -62,6 +62,13 @@ var _index := PackedInt32Array()
 var _blob_start := 0
 var _block := 0                          ## squares a side in one block file (0: the old single file)
 var _blocks := {}                        ## Vector2i block -> its bytes, when they came over the network (web)
+## In a browser the blocks come over the network, a few at a time, from squares/ beside the page; `--stream URL`
+## does the same here, to try it. "" = read them from data/squares/ as usual.
+var net_base := ""
+var _fetching := {}                      ## Vector2i block -> its HTTPRequest
+var _retry := {}                         ## Vector2i block -> when to try again after a failure (ms)
+const FETCH_MOST := 4                    ## blocks on their way at once
+const KEEP_BLOCKS := 40                  ## blocks kept in memory (each up to 0.8 MB), the furthest go first
 var _live := {}                 # Vector2i -> Square
 var _crowns: ImageTexture
 var _task := -1
@@ -91,6 +98,7 @@ class Job:
 	var metro: Builder
 	var solid := PackedVector2Array()
 	var upper := PackedVector2Array()
+	var bytes := PackedByteArray()      ## the square's packed ground and text, read on the main thread
 
 
 var riding := false             ## the rickshaw is up on a flyover: decks stay solid round it
@@ -127,6 +135,13 @@ func setup(c: City) -> void:
 	_block = f.get_32() if magic == "TCS3" else 0
 	_index = f.get_buffer(_nx * _ny * 24).to_int32_array()
 	_blob_start = 0 if _block > 0 else 12 + _nx * _ny * 24
+	var args := OS.get_cmdline_user_args()
+	if OS.has_feature("web"):
+		net_base = str(JavaScriptBridge.eval("new URL('squares/', document.baseURI).href", true))
+	elif "--stream" in args and args.find("--stream") + 1 < args.size():
+		net_base = args[args.find("--stream") + 1].trim_suffix("/") + "/"
+	if _block == 0:
+		net_base = ""
 
 
 func set_camera(center: Vector2, focus: Vector2) -> void:
@@ -161,6 +176,8 @@ func stream(view: Rect2, all_now := false) -> void:
 			var k := Vector2i(x, y)
 			if _live.has(k):
 				continue
+			if not _have(k):
+				continue                  # its block is still on the way
 			if all_now:
 				var job := _new_job(k)
 				_work(job)
@@ -173,7 +190,75 @@ func stream(view: Rect2, all_now := false) -> void:
 		_task = WorkerThreadPool.add_task(_work.bind(_job))
 
 
-## Square k's packed ground and its text, one after the other. Safe on a worker thread.
+## Whether square k can be built now; if its block has not come over the network yet, send for it.
+func _have(k: Vector2i) -> bool:
+	if net_base == "":
+		return true
+	var i := (k.y * _nx + k.x) * 6
+	if _index[i + 1] + _index[i + 4] == 0:
+		return true
+	var b := Vector2i(k.x / _block, k.y / _block)
+	if _blocks.has(b):
+		return true
+	_fetch(b)
+	return false
+
+
+## Some square in `view` is not drawn yet (on the web: its block is still coming).
+func waiting(view: Rect2) -> bool:
+	if net_base == "":
+		return false
+	var px := float(city.chunk_px)
+	var top := Vector2i(_nx - 1, _ny - 1)
+	var lo := Vector2i(floori(view.position.x / px), floori(view.position.y / px)).clamp(Vector2i.ZERO, top)
+	var hi := Vector2i(floori(view.end.x / px), floori(view.end.y / px)).clamp(Vector2i.ZERO, top)
+	for y in range(lo.y, hi.y + 1):
+		for x in range(lo.x, hi.x + 1):
+			if not _live.has(Vector2i(x, y)):
+				return true
+	return false
+
+
+func _fetch(b: Vector2i) -> void:
+	if _fetching.has(b) or _fetching.size() >= FETCH_MOST or Time.get_ticks_msec() < int(_retry.get(b, 0)):
+		return
+	var req := HTTPRequest.new()
+	req.use_threads = false
+	add_child(req)
+	_fetching[b] = req
+	req.request_completed.connect(_fetched.bind(b, req))
+	if req.request(net_base + "%d_%d.bin" % [b.x, b.y]) != OK:
+		_failed(b, req)
+
+
+func _fetched(result: int, code: int, _headers: PackedStringArray, body: PackedByteArray, b: Vector2i, req: HTTPRequest) -> void:
+	if result != HTTPRequest.RESULT_SUCCESS or code != 200:
+		push_warning("city block %d_%d: result %d, HTTP %d" % [b.x, b.y, result, code])
+		_failed(b, req)
+		return
+	_fetching.erase(b)
+	req.queue_free()
+	_blocks[b] = body
+	if _blocks.size() > KEEP_BLOCKS:
+		# forget the furthest (their squares stay drawn until they go out of range anyway)
+		var me := cam / (float(city.chunk_px) * _block)
+		var worst := b
+		var worst_d := -1.0
+		for k: Vector2i in _blocks:
+			var d := me.distance_squared_to(Vector2(k) + Vector2(0.5, 0.5))
+			if d > worst_d:
+				worst_d = d
+				worst = k
+		_blocks.erase(worst)
+
+
+func _failed(b: Vector2i, req: HTTPRequest) -> void:
+	_fetching.erase(b)
+	req.queue_free()
+	_retry[b] = Time.get_ticks_msec() + 2000
+
+
+## Square k's packed ground and its text, one after the other.
 func _bytes(k: Vector2i, i: int) -> PackedByteArray:
 	var n := _index[i + 1] + _index[i + 4]
 	if n == 0:
@@ -195,6 +280,7 @@ func _bytes(k: Vector2i, i: int) -> PackedByteArray:
 func _new_job(k: Vector2i) -> Job:
 	var j := Job.new()
 	j.key = k
+	j.bytes = _bytes(k, (k.y * _nx + k.x) * 6)
 	j.zone = city.zone_at((Vector2(k) + Vector2(0.5, 0.5)) * city.chunk_px)
 	return j
 
@@ -224,9 +310,8 @@ func squares() -> Array:
 ## Runs on a worker thread: reads the file and fills the job, touching nothing else.
 func _work(job: Job) -> void:
 	var i := (job.key.y * _nx + job.key.x) * 6
-	var both := _bytes(job.key, i)
-	var packed := both.slice(0, _index[i + 1])
-	var text := both.slice(_index[i + 1])
+	var packed := job.bytes.slice(0, _index[i + 1])
+	var text := job.bytes.slice(_index[i + 1])
 	var verts := _index[i + 2]
 	var inds := _index[i + 3]
 	if verts > 0:

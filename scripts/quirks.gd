@@ -160,7 +160,7 @@ static func status(r: Variant) -> String:
 			else:
 				parts.append("muhurat in %s  double fare + shagun" % Hud.clock(maxf(r.due, 0.0)).get_slice(".", 0))
 		Kind.TOURIST:
-			parts.append("● REC %s views  tip ₹%d" % [views_text(r.views), tourist_tip(r)])
+			parts.append(Game.DOT + " REC %s views  tip ₹%d" % [views_text(r.views), tourist_tip(r)])
 	match r.bag:
 		Bag.ONIONS:
 			parts.append(("%d onions on the road" % r.bag_loose) if r.bag_loose > 0 else ("%d onions squashed" % r.bag_lost if r.bag_lost > 0 else "onions all in the sack"))

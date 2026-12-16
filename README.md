@@ -37,6 +37,20 @@ godot-cli open "C:\Users\Aditya\Desktop\Aditya\Claude\teen-chaki" --mode Custom
 
 A gamepad is mapped too, but has not been tried.
 
+### In a browser
+
+The same game runs in a browser at **https://adityagovilkar-debug.github.io/meterdown/**, and inside the
+Meter Down page on adityagovilkar.com. Differences from the desktop game:
+
+- The city comes over the network as you drive, in 800 m blocks. The countdown waits (it shows …) until the
+  streets round you have arrived.
+- There is 40% less traffic and fewer people on foot (`WEB_SHARE` in `scripts/main.gd`). With the full crowd the
+  browser managed only about 30 frames a second.
+- The fonts come with the game (Inter and Tiro Devanagari Sanskrit, in `fonts/`), because a browser page cannot use
+  the Windows ones. The few arrows and stars those fonts lack get plain stand-ins (`Game.TO` and the rest).
+- No Quit button. The save (best times, the galla) stays in that browser.
+- The first visit downloads about 30 MB (the engine and the map), then each block as you reach it.
+
 ## How it works
 
 - Reach the chequered line at the red dot on the map before the clock beats you. Yellow chevrons on the road show the way.
@@ -204,6 +218,8 @@ Nobody follows the rules, but some of them still count, and somebody may be watc
   offence. One-ways have white arrows on the road and a red no-entry disc at the wrong end; a chip says उलटी दिशा!
   while you are on one the wrong way. Nobody seen, nothing happens. A fake red beacon (the लाल दिवा pick-up) can be
   noticed too.
+- **The footpath is a short cut.** Drive along it as much as you like: people jump out of the way and say what
+  they think of you, and that is all. Only a mama who can see you fines you for it.
 - **The traffic mama.** Four signals in ten have a mama standing at them (a मामा tag on the post, a blue square on the
   map); he sees 38 m. Elsewhere, now and then, one is already behind you on his bike (about one red light in three,
   one wrong way in two and a half, one beacon in two; never twice within 45 s). He whistles, gets on and comes after
@@ -371,7 +387,9 @@ On rides over 5 km the rickshaw takes less damage from each knock.
 | `scripts/` | the game: `main` (flow, stops, kicks, power-ups, rain, money, the paper), `seats` (passengers: waving, boarding, flying out, running back, and what each sort does), `quirks` (the five sorts and the luggage: odds, names, looks, tips), `luggage` (onions, chickens and the sofa), `tricks` (two wheels, U-turns, breakers, the hand signal, fire-crackers, dhol, beacon, grass, out of CNG and the pump), `rules` (red lights, one-ways, the mama, no-horn zones, no parking and the towing van, puddles), `spit` (pan masala), `city` (road graph and routes), `streets` (drawing the city), `traffic`, `vehicle`, `crowd`, `agent`, `player`, `street_marks`, `trains` (the metro), `stalls` (tea, vada pav, urinals), `pickups` (things in the road), `banter` (all speech), `hud`, `picker` (choose a ride), `city_map` (the map pictures), `art` (all pictures, drawn in code), `game` (controls, saving, all sound, made in code) |
 | `scenes/main.tscn` | the one scene |
 | `shaders/` | ground, buildings, leaves, flyovers and metro, pixel upscale |
-| `data/` | the built city, about 245 MB, including the heights (`terrain.bin`) and the land cover (`cover.bin`): do not edit by hand |
+| `data/` | the built city, about 245 MB, including the heights (`terrain.bin`) and the land cover (`cover.bin`): do not edit by hand. The streets, buildings and trees are in `data/squares/`, one file per 800 m block (760 of them), with their index in `squares.bin` |
+| `fonts/` | the fonts the browser version brings with it, with their licences (SIL Open Font License) |
+| `export_presets.cfg`, `_dev/web.py` | the browser version: what goes in it, and the script that builds and publishes it |
 | `_dev/` | the map extract and the scripts that build `data/` from it. `_dev/v1` keeps the source files of the first, small version |
 
 Best times, the galla and the longest flights are kept in `%APPDATA%\Godot\app_userdata\Meter Down\save.cfg`.
@@ -391,6 +409,22 @@ cd _dev; python build_city.py "$env:TEMP\teen-chaki-work"
 height map and the land cover for the map's area into `_dev/cache/` (needs `rasterio`; about 3 MB, done once);
 `terrain.py` turns them into `data/terrain.bin` and `data/cover.bin`, and the full build runs it too. `stops.py` finds the real tea
 stalls, vada pav places and toilets in it; run on its own it adds them to `data/city.json` without a full rebuild.
+
+### Building the browser version
+
+Needs Godot's standard 4.8 build (`3. Godot\Godot 4.8`): the .NET build cannot export to the web. Its web template,
+`web_nothreads_release.zip` from Godot's official 4.8-stable export templates, goes in `_dev/web/templates/`
+(kept out of git: 10 MB).
+
+```powershell
+python _dev/web.py build
+python _dev/web.py deploy
+```
+
+`build` exports to `export/web/` and copies the city blocks next to it. `deploy` puts that on the `gh-pages` branch
+and pushes it: GitHub Pages serves it a minute or two later. To try a build first on this PC, serve `export/web/`
+(`python -m http.server 8250 --directory export/web`) and open http://localhost:8250. The desktop game can also fetch
+the blocks from there, as the browser does: `-- --stream http://127.0.0.1:8250/squares/`.
 
 ## Testing without playing
 
@@ -437,6 +471,11 @@ GODOT="/c/Users/Aditya/Desktop/Aditya/3. Godot/Godot 4.8 .NET/Godot_v4.8-stable_
 "$GODOT" --headless --path . -- --run 0 --geo 18.5540,73.7713,71 --seats 5 --traffic 0 --hold accelerate --hold left@5-5.6 --after 9 --report
 # the results card and the newspaper, after a crash and some spitting
 "$GODOT" --path . --resolution 1920x1080 -- --run 1 --auto --seats 4 --hurl 6 --spit --finish 16 --after 18 --shot "C:/path/shot.png"
+# the browser version's fonts and thinner traffic, on the desktop; the city fetched over HTTP as in a browser
+"$GODOT" --path . --resolution 1920x1080 -- --run 3 --webfonts --web --after 5 --shot "C:/path/shot.png"
+"$GODOT" --path . --resolution 1920x1080 -- --run 3 --auto --stream http://127.0.0.1:8250/squares/ --after 20 --shot "C:/path/shot.png"
+# on the footpath at 1.2 s, holding the throttle: people jump, nobody fines you (add --mama red to have one watching)
+"$GODOT" --headless --path . -- --run 3 --onfoot --hold accelerate --fast 4 --after 20 --report
 # Phase D: a mama comes after you at 2 s (red, wrong or beacon); a mama at every signal; wrong way on a one-way
 "$GODOT" --headless --path . -- --run 3 --auto --mama red --fast 4 --after 30 --report
 "$GODOT" --headless --path . -- --run 5 --auto --post --fast 4 --after 120 --report
@@ -471,5 +510,8 @@ COPERNICUS by the European Union and ESA; all rights reserved.
 
 Land cover: © ESA WorldCover project 2021 / contains modified Copernicus Sentinel data (2021) processed by ESA
 WorldCover consortium, under CC BY 4.0.
+
+Fonts in the browser version: Inter (© The Inter Project Authors) and Tiro Devanagari Sanskrit (© The Indigo Project Authors),
+both under the SIL Open Font License 1.1; the licences are in `fonts/` and, on the web, in `licenses/`.
 
 Keep these credits, and the lines on the title screen, if the game is ever shared.

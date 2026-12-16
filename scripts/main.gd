@@ -66,6 +66,9 @@ extends Node
 ##   --dog            lots of street dogs, and every one goes after the rickshaw
 ##   --zone           after a second, put the rickshaw by the nearest hospital or school (a no-horn zone), and honk
 ##   --onfoot         after a second, put the rickshaw on the left-hand footpath, facing along it (add --hold accelerate)
+##   --stream URL     fetch the city's blocks over HTTP from URL (as the web version does), not from data/squares/
+##   --webfonts       use the fonts the web version brings with it, not the Windows ones
+##   --web            the web version's thinner traffic and crowd (WEB_SHARE)
 
 const VIEW_H := 540.0
 const FREE_DEST: Array[String] = ["Swargate", "Shivajinagar", "Deccan", "Station", "Katraj", "Hadapsar", "Kothrud"]
@@ -90,6 +93,7 @@ var count_left := 0.0
 var goals := [0.0, 0.0, 0.0]
 var near := 0
 var bumps := 0
+const WEB_SHARE := 0.6                   ## the share of the usual traffic and people in the web version
 var footpath := 0                        ## people sent jumping off the footpath (a fine only if a mama sees)
 var top_speed := 0.0
 var near_chain := 0
@@ -264,6 +268,10 @@ func _ready() -> void:
 	_crowd.said.connect(_hud.say)
 	_hud.quiet = _test.has("quiet")
 	_crowd.jumped.connect(_on_jumped)
+	if OS.has_feature("web") or _test.has("web"):
+		# in a browser the game runs at about half its desktop speed: a thinner crowd keeps it smooth
+		_traffic.amount = roundi(_traffic.amount * WEB_SHARE)
+		_crowd.amount = roundi(_crowd.amount * WEB_SHARE)
 	if _test.has("traffic"):
 		_traffic.amount = _test.traffic
 	_traffic.force_kind = _test.get("mix", -1)
@@ -304,7 +312,7 @@ func _run(i: int) -> Dictionary:
 
 ## A ride between two places: [name, Marathi, area, edge, along, x, y].
 func _own_ride(a: Array, b: Array) -> Dictionary:
-	return {"name": "%s → %s" % [a[0], b[0]], "mr": "", "from": a[0], "to": b[0], "note": "", "ea": int(a[3]), "sa": a[4], "eb": int(b[3]), "sb": b[4],
+	return {"name": a[0] + Game.TO + b[0], "mr": "", "from": a[0], "to": b[0], "note": "", "ea": int(a[3]), "sa": a[4], "eb": int(b[3]), "sb": b[4],
 		"km": 0.0, "key": "%s > %s" % [a[0], b[0]], "index": -1}
 
 
@@ -391,7 +399,7 @@ func _begin(r: Dictionary) -> void:
 	_player.active = false
 	_hud.clear_notes()
 	_hud.big_map = 0
-	_hud.show_loading("%s → %s" % [r.from, r.to] if not r.is_empty() else "Free ride", Banter.pick("loading"))
+	_hud.show_loading(r.from + Game.TO + r.to if not r.is_empty() else "Free ride", Banter.pick("loading"))
 	if r.is_empty():
 		city.clear_goal()
 	else:
@@ -509,7 +517,7 @@ func _set_off() -> void:
 	_area_seen.clear()
 	_area_seen[_area] = run_time
 	_talk_wait = 1.0
-	_hud.toast(("%s → %s" % [ride.from, ride.to]) if not ride.is_empty() else "Free ride")
+	_hud.toast((ride.from + Game.TO + ride.to) if not ride.is_empty() else "Free ride")
 	_pickups.route = _route
 	if _test.has("power"):
 		_on_picked(_test.power)
@@ -1445,7 +1453,9 @@ func _physics_process(delta: float) -> void:
 	_tricks.live = state == State.PLAYING
 	_rules.live = state == State.PLAYING
 	_crowd.live = state == State.PLAYING
-	if state == State.COUNT:
+	if state == State.COUNT and _streets.waiting(_view_rect()):
+		_hud.count = "…"                   # in a browser: the city round you is still coming over the network
+	elif state == State.COUNT:
 		var before := ceili(count_left - 0.2)
 		count_left -= delta
 		var now := ceili(count_left - 0.2)
@@ -2336,6 +2346,6 @@ func _parse_test_args() -> Dictionary:
 			"--no-flaggers":
 				t.no_flaggers = true
 			"--auto", "--report", "--trace", "--title", "--pick", "--quiet", "--rain", "--stops", "--kicks", "--shout", "--spit", "--flag", "--leave", "--rivals", "--honk", "--drop", "--signal", \
-					"--post", "--wrong", "--puddles", "--cab", "--dog", "--zone", "--onfoot":
+					"--post", "--wrong", "--puddles", "--cab", "--dog", "--zone", "--onfoot", "--web":
 				t[args[i].trim_prefix("--")] = true
 	return t

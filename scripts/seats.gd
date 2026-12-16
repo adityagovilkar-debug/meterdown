@@ -1175,7 +1175,7 @@ func _greet(r: Rider) -> void:
 			r.asked = r.fare
 			r.fare = maxi(10, int(snappedf(r.fare * 0.7, 5.0)))
 			line = Banter.pick("aaji_haggle").replace("%a", str(r.asked)).replace("%b", str(r.fare))
-			noted.emit(r.pos, "Aaji bargained: ₹%d → ₹%d" % [r.asked, r.fare], false)
+			noted.emit(r.pos, "Aaji bargained: ₹%d%s₹%d" % [r.asked, Game.TO, r.fare], false)
 		Quirks.Kind.BOYS:
 			if not r.second:
 				line = Banter.pick("boys_fast")

@@ -353,7 +353,7 @@ func _paint_seats(c: Control) -> void:
 		if k < aboard.size():
 			_box(c, b, aboard[k].pin, Color.TRANSPARENT, 5)
 			if aboard[k].main:
-				_text(c, b.get_center() + Vector2(0, 7), "★", 17, INK, 1)
+				_text(c, b.get_center() + Vector2(0, 7), Game.STAR, 17, INK, 1)
 			else:
 				var mark: String = ["", "A", "B", "Z", "G", "T"][aboard[k].quirk] if aboard[k].quirk > 0 else ["", "O", "C", "S"][aboard[k].bag]
 				if mark != "":
@@ -457,7 +457,7 @@ func _paint_chips(c: Control, size: Vector2) -> void:
 		var r := Rect2(20, y, 300, 34)
 		_box(c, r, PANEL, col, 9, 2)
 		var pct := roundi(absf(grade + signf(grade) * City.SLOPE_FLAT) * 100.0)
-		_text(c, r.position + Vector2(14, 24), ("चढ  ↗  %d%%" if up else "उतार  ↘  %d%%") % pct, 18, CREAM)
+		_text(c, r.position + Vector2(14, 24), ("चढ  %s  %d%%" % [Game.UPHILL, pct]) if up else ("उतार  %s  %d%%" % [Game.DOWNHILL, pct]), 18, CREAM)
 		_text(c, r.position + Vector2(288, 24), "slower" if up else "faster", 15, col, 2, false)
 	for k: int in power.keys():
 		y -= 40.0
@@ -707,7 +707,7 @@ func _paint_gantries(c: Control, size: Vector2) -> void:
 		var row: Array = rows[i]
 		var y := r.position.y + 38.0 + i * 34.0
 		var white := Color(1, 1, 1, a)
-		_text(c, Vector2(r.position.x + 18, y), "↑" if i == 0 else "↗", 24, white)
+		_text(c, Vector2(r.position.x + 18, y), "↑" if i == 0 else Game.BEAR, 24, white)
 		var x := r.position.x + 46
 		x += _text(c, Vector2(x, y), row[0], 24, white) + 10.0
 		_text(c, Vector2(x, y - 1), row[1], 16, Color(1, 1, 1, 0.85 * a), 0, false)
@@ -1255,12 +1255,15 @@ func show_title(rows: Array) -> void:
 	scroll.add_child(list)
 	for i in rows.size():
 		var r: Dictionary = rows[i]
-		_button(list, "%s   %s" % [r.name, r.mr], "start", i, "%s → %s   %.1f km" % [r.from, r.to, r.km], r.best)
+		_button(list, "%s   %s" % [r.name, r.mr], "start", i, "%s%s%s   %.1f km" % [r.from, Game.TO, r.to, r.km], r.best)
 	_label(box, "W A S D or arrows  drive      Space  slide      Shift  josh burst      H  horn      Q  kick\nC  shout for passengers      X  spit pan masala (pick up pouches on the road)      Z  fire-crackers      V  hand signal\nStop by people waving: six fit, if two hang off the sides. Crash, swerve or fly a speed breaker\nand some fly out. Wait while they run back. Each pays at their stop.\nTab  map      O  map turns with you      N  place names      R  restart      M  music      F  full screen", 15, Color(CREAM, 0.8), false)
 	_label(box, "Map © OpenStreetMap contributors (ODbL). Building outlines also from Microsoft (ODbL).", 12, Color(CREAM, 0.5), false)
 	_label(box, "Hills: Copernicus DEM GLO-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the EU and ESA.\nLand cover: © ESA WorldCover project 2021, contains modified Copernicus Sentinel data (2021), CC BY 4.0.", 12, Color(CREAM, 0.5), false)
-	var q := _button(box, "Quit", "quit")
-	q.custom_minimum_size.y = 36
+	if Game.web_fonts:
+		_label(box, "Fonts: Inter and Tiro Devanagari Sanskrit, SIL Open Font License.", 12, Color(CREAM, 0.5), false)
+	if not OS.has_feature("web"):
+		var q := _button(box, "Quit", "quit")      # a browser tab is closed, not quit
+		q.custom_minimum_size.y = 36
 
 
 ## Choose both ends of a ride on the map.
