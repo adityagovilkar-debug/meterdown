@@ -422,8 +422,9 @@ python _dev/web.py deploy
 ```
 
 `build` exports to `export/web/` and copies the city blocks next to it. `deploy` puts that on the `gh-pages` branch
-and pushes it: GitHub Pages serves it a minute or two later. To try a build first on this PC, serve `export/web/`
-(`python -m http.server 8250 --directory export/web`) and open http://localhost:8250. The desktop game can also fetch
+and pushes it: GitHub Pages serves it a minute or two later. To try a build first on this PC, run `python _dev/serve_web.py` and open
+http://localhost:8250. It gzips every file as GitHub Pages does; a plain `python -m http.server` does not, and that
+hides trouble (the city blocks once failed only on the real site, because they arrived gzipped). The desktop game can also fetch
 the blocks from there, as the browser does: `-- --stream http://127.0.0.1:8250/squares/`.
 
 ## Testing without playing

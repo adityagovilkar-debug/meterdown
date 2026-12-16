@@ -224,6 +224,7 @@ func _fetch(b: Vector2i) -> void:
 		return
 	var req := HTTPRequest.new()
 	req.use_threads = false
+	req.accept_gzip = false        # the browser has already unpacked what GitHub Pages sends gzipped: unpacking it again fails
 	add_child(req)
 	_fetching[b] = req
 	req.request_completed.connect(_fetched.bind(b, req))
